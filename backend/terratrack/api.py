@@ -515,12 +515,13 @@ async def _build_overview(db: AsyncSession, *, include_simulated: bool) -> Analy
         await db.scalar(select(func.count(SensorEvent.id)).where(SensorEvent.observed_at >= today_start, *event_scope))
         or 0
     )
+    day_bucket = func.date_trunc("day", SensorEvent.observed_at)
     day_rows = (
         await db.execute(
-            select(func.date_trunc("day", SensorEvent.observed_at), func.count(SensorEvent.id))
+            select(day_bucket, func.count(SensorEvent.id))
             .where(SensorEvent.observed_at >= utc_now() - timedelta(days=30), *event_scope)
-            .group_by(func.date_trunc("day", SensorEvent.observed_at))
-            .order_by(func.date_trunc("day", SensorEvent.observed_at))
+            .group_by(day_bucket)
+            .order_by(day_bucket)
         )
     ).all()
     severity_rows = (

@@ -169,3 +169,32 @@ def test_websocket_auth_hello_and_ping_pong(monkeypatch: pytest.MonkeyPatch) -> 
         assert pong["version"] == 1
         assert pong["type"] == "system.pong"
         assert "server_time" in pong["payload"]
+
+
+async def test_overview_date_trunc_group_by_uses_single_bind_param() -> None:
+    from sqlalchemy.dialects import postgresql
+
+    compiled_sqls: list[str] = []
+    dialect = postgresql.dialect(paramstyle="numeric")
+
+    class _FakeResult:
+        def __init__(self, rows):
+            self._rows = rows
+
+        def all(self):
+            return self._rows
+
+    class _FakeDB:
+        async def scalar(self, _stmt):
+            return 0
+
+        async def execute(self, stmt):
+            sql = str(stmt.compile(dialect=dialect))
+            compiled_sqls.append(sql)
+            return _FakeResult([])
+
+    overview = await api_module._build_overview(_FakeDB(), include_simulated=False)
+    assert overview.total_detections == 0
+    day_sql = next(sql for sql in compiled_sqls if "date_trunc" in sql)
+    assert day_sql.count("date_trunc(:1::VARCHAR") == 3
+

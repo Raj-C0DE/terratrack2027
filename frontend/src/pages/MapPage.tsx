@@ -14,7 +14,6 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { EmptyState, SeverityBadge, Skeleton, severityColor } from "../components/ui/Primitives";
 import { useRealtime, type MapPulse } from "../realtime/RealtimeProvider";
-import { useTheme } from "../theme/ThemeProvider";
 import type { Hotspot } from "../types";
 
 type ClusterNode =
@@ -44,11 +43,14 @@ function maxSeverity(a: string, b: string): string {
 
 function MapController({
   focus,
+  initialTarget,
   onZoomChange,
 }: {
   focus: { latitude: number; longitude: number; zoom?: number; ts: number } | null;
+  initialTarget: [number, number] | null;
   onZoomChange: (zoom: number) => void;
 }) {
+  const [centeredOnce, setCenteredOnce] = useState(false);
   const map = useMapEvents({
     zoomend: () => onZoomChange(map.getZoom()),
     moveend: () => onZoomChange(map.getZoom()),
@@ -59,7 +61,14 @@ function MapController({
   }, [map, onZoomChange]);
 
   useEffect(() => {
+    if (centeredOnce || focus || !initialTarget) return;
+    setCenteredOnce(true);
+    map.setView(initialTarget, 13, { animate: false });
+  }, [centeredOnce, focus, initialTarget, map]);
+
+  useEffect(() => {
     if (!focus) return;
+    setCenteredOnce(true);
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const targetZoom = focus.zoom ?? Math.max(map.getZoom(), 15);
     if (reduced) {
@@ -300,7 +309,6 @@ export function MapPage() {
     focusLocation,
     isInitialLoading,
   } = useRealtime();
-  const { theme } = useTheme();
 
   const [severity, setSeverity] = useState("");
   const [search, setSearch] = useState("");
@@ -354,13 +362,11 @@ export function MapPage() {
   }, [baseHotspots, severity, search]);
 
   const activeFocus = localFocus ?? focusLocation;
-  const defaultCenter: [number, number] =
-    visible.length > 0 ? [visible[0].latitude, visible[0].longitude] : [20.5937, 78.9629];
+  const initialTarget: [number, number] | null =
+    visible.length > 0 ? [visible[0].latitude, visible[0].longitude] : null;
+  const defaultCenter: [number, number] = initialTarget ?? [20.5937, 78.9629];
 
-  const tileUrl =
-    theme === "dark"
-      ? "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
-      : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const tileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
   return (
     <div style={{ display: "grid", gap: "var(--space-3)" }}>
@@ -454,7 +460,7 @@ export function MapPage() {
           ) : (
             <MapContainer
               center={defaultCenter}
-              zoom={visible.length > 0 ? 12 : 5}
+              zoom={visible.length > 0 ? 13 : 5}
               scrollWheelZoom
               className="map-canvas"
             >
@@ -462,7 +468,7 @@ export function MapPage() {
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                 url={tileUrl}
               />
-              <MapController focus={activeFocus} onZoomChange={setZoom} />
+              <MapController focus={activeFocus} initialTarget={initialTarget} onZoomChange={setZoom} />
               <HeatmapLayer hotspots={visible} enabled={heatmapOn} />
               <ClusteredMarkers
                 hotspots={visible}

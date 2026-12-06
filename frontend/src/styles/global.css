@@ -954,6 +954,10 @@ code,
   z-index: 1;
 }
 
+:root[data-theme="dark"] .map-canvas .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%);
+}
+
 .map-legend {
   position: absolute;
   bottom: var(--space-3);
