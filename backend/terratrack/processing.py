@@ -26,6 +26,7 @@ class DetectionConfig:
 class ProcessingResult:
     processed: ProcessedEvent
     cluster: PotholeCluster | None
+    cluster_created: bool = False
 
 
 async def load_detection_config(db: AsyncSession, settings: Settings) -> DetectionConfig:
@@ -244,9 +245,11 @@ async def process_event(
     await db.flush()
 
     cluster: PotholeCluster | None = None
+    cluster_created = False
     if classification == "possible_pothole":
         cluster = await _find_cluster(db, event, config)
         if cluster is None:
+            cluster_created = True
             cluster = PotholeCluster(
                 location=event.location,
                 latitude=event.latitude,
@@ -263,12 +266,11 @@ async def process_event(
         processed.severity = cluster.severity
         processed.confidence = cluster.confidence
 
-    return ProcessingResult(processed=processed, cluster=cluster)
+    return ProcessingResult(processed=processed, cluster=cluster, cluster_created=cluster_created)
 
 
 def event_broadcast_payload(event: SensorEvent, processed: ProcessedEvent) -> dict[str, Any]:
     return {
-        "type": "event",
         "event_id": event.event_id,
         "device_id": event.device_id,
         "latitude": event.latitude,
@@ -277,7 +279,27 @@ def event_broadcast_payload(event: SensorEvent, processed: ProcessedEvent) -> di
         "classification": processed.classification,
         "severity": processed.severity,
         "confidence": processed.confidence,
+        "processing_status": event.processing_status,
+        "cluster_id": str(processed.cluster_id) if processed.cluster_id else None,
         "timestamp": event.observed_at.isoformat(),
         "received_at": event.received_at.isoformat() if event.received_at else None,
         "is_simulated": event.is_simulated,
     }
+
+
+def cluster_broadcast_payload(cluster: PotholeCluster) -> dict[str, Any]:
+    return {
+        "cluster_id": str(cluster.id),
+        "latitude": cluster.latitude,
+        "longitude": cluster.longitude,
+        "detection_count": cluster.detection_count,
+        "unique_device_count": cluster.unique_device_count,
+        "average_vibration": cluster.average_vibration,
+        "maximum_vibration": cluster.maximum_vibration,
+        "severity": cluster.severity,
+        "confidence": cluster.confidence,
+        "first_detected": cluster.first_detected.isoformat(),
+        "last_detected": cluster.last_detected.isoformat(),
+        "is_simulated": cluster.is_simulated,
+    }
+

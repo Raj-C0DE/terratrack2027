@@ -202,3 +202,118 @@ class SettingsUpdateRequest(BaseModel):
     report_time: str | None = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     data_retention_days: int | None = Field(default=None, ge=1)
     simulation_mode_enabled: bool | None = None
+
+
+WS_PROTOCOL_VERSION = 1
+
+WSMessageType = Literal[
+    "system.hello",
+    "system.pong",
+    "event.created",
+    "event.processed",
+    "cluster.created",
+    "cluster.updated",
+    "device.updated",
+    "device.heartbeat",
+    "report.status",
+    "analytics.updated",
+    "settings.updated",
+]
+
+
+class WSEventPayload(BaseModel):
+    event_id: str
+    device_id: str
+    latitude: float
+    longitude: float
+    vibration_magnitude: float
+    classification: str
+    severity: str
+    confidence: float
+    processing_status: str = "processed"
+    cluster_id: UUID | None = None
+    timestamp: datetime
+    received_at: datetime | None = None
+    is_simulated: bool = False
+
+
+class WSClusterPayload(BaseModel):
+    cluster_id: UUID
+    latitude: float
+    longitude: float
+    detection_count: int
+    unique_device_count: int
+    average_vibration: float
+    maximum_vibration: float
+    severity: str
+    confidence: float
+    first_detected: datetime
+    last_detected: datetime
+    is_simulated: bool = False
+
+
+class WSDevicePayload(BaseModel):
+    device_id: str
+    status: str
+    registered_at: datetime | None = None
+    last_communication: datetime | None = None
+    last_successful_upload: datetime | None = None
+    firmware_version: str | None = None
+    network_registered: bool
+    gps_fix: bool
+    signal_strength: int | None = None
+    uptime_seconds: int | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    total_detections: int | None = None
+    is_simulated: bool = False
+
+
+class WSReportStatusPayload(BaseModel):
+    status: Literal["generating", "completed", "failed"]
+    period_type: str
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    report: ReportSummary | None = None
+    error: str | None = None
+
+
+class WSAnalyticsPayload(BaseModel):
+    include_simulated: bool = False
+    overview: AnalyticsOverview
+
+
+class WSSnapshotPayload(BaseModel):
+    include_simulated: bool = False
+    overview: AnalyticsOverview
+    devices: list[DeviceResponse]
+    hotspots: list[HotspotResponse]
+    recent_events: list[EventResponse]
+    reports: list[ReportSummary]
+    settings: SettingsResponse
+
+
+class WSHelloPayload(BaseModel):
+    server_time: datetime
+    seq: int
+    heartbeat_interval_seconds: int = 25
+    snapshot: WSSnapshotPayload | None = None
+
+
+class WSMessageEnvelope(BaseModel):
+    version: Literal[1] = WS_PROTOCOL_VERSION
+    type: WSMessageType
+    seq: int = Field(ge=0)
+    timestamp: datetime
+    payload: dict[str, Any]
+
+
+class LiveSyncResponse(BaseModel):
+    server_time: datetime
+    seq: int
+    events: list[EventResponse]
+    hotspots: list[HotspotResponse]
+    devices: list[DeviceResponse]
+    overview: AnalyticsOverview
+    reports: list[ReportSummary]
+
