@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select, text
@@ -74,7 +74,7 @@ async def ready() -> dict[str, str]:
 
 
 @app.websocket("/api/v1/live/ws")
-async def live_websocket(websocket):
+async def live_websocket(websocket: WebSocket) -> None:
     await websocket_admin(websocket)
 
 
