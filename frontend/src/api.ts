@@ -1,81 +1,15 @@
-export type Device = {
-  device_id: string;
-  status: "online" | "offline" | "degraded";
-  registered_at: string;
-  last_communication: string | null;
-  last_successful_upload: string | null;
-  firmware_version: string | null;
-  network_registered: boolean;
-  gps_fix: boolean;
-  signal_strength: number | null;
-  total_detections: number;
-  is_simulated: boolean;
-};
+import type {
+  Device,
+  Hotspot,
+  LiveEvent,
+  LiveSyncPayload,
+  Overview,
+  Report,
+  Settings,
+  TrendSeries,
+} from "./types";
 
-export type Hotspot = {
-  cluster_id: string;
-  latitude: number;
-  longitude: number;
-  detection_count: number;
-  unique_device_count: number;
-  average_vibration: number;
-  maximum_vibration: number;
-  severity: string;
-  confidence: number;
-  first_detected: string;
-  last_detected: string;
-};
-
-export type Overview = {
-  total_detections: number;
-  total_clusters: number;
-  active_devices: number;
-  critical_hotspots: number;
-  today_events: number;
-  system_status: string;
-  daily_series: { date: string; count: number }[];
-  severity_distribution: { severity: string; count: number }[];
-};
-
-export type LiveEvent = {
-  event_id: string;
-  device_id: string;
-  latitude: number;
-  longitude: number;
-  vibration_magnitude: number;
-  classification: string;
-  severity: string;
-  confidence: number;
-  timestamp: string;
-  received_at: string;
-  is_simulated: boolean;
-};
-
-export type Report = {
-  id: string;
-  period_type: string;
-  period_start: string;
-  period_end: string;
-  total_events: number;
-  total_valid_events: number;
-  total_clusters: number;
-  generated_at: string;
-  metrics: { top_hotspots?: Hotspot[]; comparison?: { event_change: number; event_change_percent: number | null }; [key: string]: unknown };
-};
-
-export type Settings = {
-  event_threshold_mps2: number;
-  max_gps_accuracy_meters: number;
-  cluster_radius_meters: number;
-  min_unique_device_confirmations: number;
-  event_cooldown_seconds: number;
-  report_time: string;
-  report_timezone: string;
-  data_retention_days: number;
-  simulation_mode_enabled: boolean;
-};
-
-export type TrendSeries = { period: string; series: { label: string; count: number }[] };
+export type { Device, Hotspot, LiveEvent, Overview, Report, Settings, TrendSeries } from "./types";
 
 const API_ROOT = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -89,7 +23,9 @@ export function logout(): void {
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set("Content-Type", "application/json");
+  if (!headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   const auth = token();
   if (auth) headers.set("Authorization", `Bearer ${auth}`);
   const response = await fetch(`${API_ROOT}${path}`, { ...init, headers });
@@ -104,23 +40,99 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+function simQuery(includeSimulated: boolean): string {
+  return includeSimulated ? "include_simulated=true" : "include_simulated=false";
+}
+
 export const api = {
   login: (email: string, password: string) =>
-    request<{ access_token: string }>("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
-  overview: () => request<Overview>("/api/v1/analytics/overview"),
-  hotspots: (days = 30, severity = "", deviceId = "") => request<Hotspot[]>(`/api/v1/analytics/hotspots?days=${days}${severity ? `&severity=${encodeURIComponent(severity)}` : ""}${deviceId ? `&device_id=${encodeURIComponent(deviceId)}` : ""}`),
-  trends: (period: "hourly" | "daily" | "weekly" | "monthly" | "device", days = 30) => request<TrendSeries>(`/api/v1/analytics/trends?period=${period}&days=${days}`),
-  devices: () => request<Device[]>("/api/v1/devices"),
-  events: (limit = 50) => request<LiveEvent[]>(`/api/v1/live/events?limit=${limit}`),
-  reports: (type: "daily" | "weekly" | "monthly") => request<Report[]>(`/api/v1/reports/${type}`),
+    request<{ access_token: string; expires_in: number }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  overview: (includeSimulated = false) =>
+    request<Overview>(`/api/v1/analytics/overview?${simQuery(includeSimulated)}`),
+  hotspots: (days = 30, severity = "", deviceId = "", includeSimulated = false) =>
+    request<Hotspot[]>(
+      `/api/v1/analytics/hotspots?days=${days}&${simQuery(includeSimulated)}${
+        severity ? `&severity=${encodeURIComponent(severity)}` : ""
+      }${deviceId ? `&device_id=${encodeURIComponent(deviceId)}` : ""}`,
+    ),
+  trends: (
+    period: "hourly" | "daily" | "weekly" | "monthly" | "device",
+    days = 30,
+    includeSimulated = false,
+  ) =>
+    request<TrendSeries>(
+      `/api/v1/analytics/trends?period=${period}&days=${days}&${simQuery(includeSimulated)}`,
+    ),
+  devices: (includeSimulated = false) =>
+    request<Device[]>(`/api/v1/devices?${simQuery(includeSimulated)}`),
+  events: (limit = 100, includeSimulated = false) =>
+    request<LiveEvent[]>(`/api/v1/live/events?limit=${limit}&${simQuery(includeSimulated)}`),
+  sync: (params: { since?: string | null; limit?: number; includeSimulated?: boolean } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.since) qs.set("since", params.since);
+    if (params.limit) qs.set("limit", String(params.limit));
+    qs.set("include_simulated", params.includeSimulated ? "true" : "false");
+    return request<LiveSyncPayload>(`/api/v1/live/sync?${qs.toString()}`);
+  },
+  reports: (type: "daily" | "weekly" | "monthly") =>
+    request<Report[]>(`/api/v1/reports/${type}`),
+  generateReport: (periodType: "daily" | "weekly" | "monthly", anchor?: string) => {
+    const qs = new URLSearchParams({ period_type: periodType });
+    if (anchor) qs.set("anchor", anchor);
+    return request<Report>(`/api/v1/admin/reports/generate?${qs.toString()}`, {
+      method: "POST",
+    });
+  },
   settings: () => request<Settings>("/api/v1/admin/settings"),
-  updateSettings: (payload: Partial<Settings>) => request<Settings>("/api/v1/admin/settings", { method: "PATCH", body: JSON.stringify(payload) }),
+  updateSettings: (payload: Partial<Settings>) =>
+    request<Settings>("/api/v1/admin/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  registerDevice: (payload: { device_id: string; firmware_version?: string; is_simulated: boolean }) =>
+    request<{ device_id: string; api_key: string; message: string }>("/api/v1/admin/devices/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  rotateDeviceKey: (deviceId: string) =>
+    request<{ device_id: string; api_key: string; message: string }>(
+      `/api/v1/admin/devices/${encodeURIComponent(deviceId)}/rotate-key`,
+      { method: "POST" },
+    ),
   downloadUrl: (id: string, kind: "pdf" | "csv") => `${API_ROOT}/api/v1/reports/${id}/${kind}`,
+  downloadBlob: async (id: string, kind: "pdf" | "csv"): Promise<void> => {
+    const auth = token();
+    const response = await fetch(`${API_ROOT}/api/v1/reports/${id}/${kind}`, {
+      headers: auth ? { Authorization: `Bearer ${auth}` } : {},
+    });
+    if (!response.ok) {
+      throw new Error(`Unable to download ${kind.toUpperCase()} report`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `terratrack-${id}.${kind}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
 };
 
-export function websocketUrl(): string {
+export function websocketUrl(params: { includeSimulated?: boolean; sinceSeq?: number | null } = {}): string {
   const base = API_ROOT || window.location.origin;
   const url = new URL(base);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-  return `${url.origin}/api/v1/live/ws?token=${encodeURIComponent(token() || "")}`;
+  const qs = new URLSearchParams({
+    token: token() || "",
+    include_simulated: params.includeSimulated ? "true" : "false",
+  });
+  if (params.sinceSeq !== null && params.sinceSeq !== undefined) {
+    qs.set("since_seq", String(params.sinceSeq));
+  }
+  return `${url.origin}/api/v1/live/ws?${qs.toString()}`;
 }
