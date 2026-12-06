@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="48" y1="32" x2="464" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#132a42" />
+      <stop offset="55%" stop-color="#0b1829" />
+      <stop offset="100%" stop-color="#060e18" />
+    </linearGradient>
+    <linearGradient id="pin" x1="170" y1="56" x2="352" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5eead4" />
+      <stop offset="48%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <linearGradient id="core" x1="232" y1="152" x2="280" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#99f6e4" />
+      <stop offset="100%" stop-color="#22d3ee" />
+    </linearGradient>
+    <linearGradient id="ringInner" x1="140" y1="382" x2="372" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+    <linearGradient id="ringOuter" x1="80" y1="368" x2="432" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.48" />
+      <stop offset="50%" stop-color="#10b981" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.48" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <rect x="6" y="6" width="500" height="500" rx="110" stroke="#2dd4bf" stroke-opacity="0.22" stroke-width="6" />
+
+  <ellipse cx="256" cy="416" rx="166" ry="42" stroke="url(#ringOuter)" stroke-width="14" />
+  <ellipse cx="256" cy="416" rx="108" ry="26" stroke="url(#ringInner)" stroke-width="14" />
+
+  <path
+    d="M256 54C187.5 54 132 109.5 132 178C132 258.5 231.6 364.2 250.2 383.2C253.4 386.5 258.6 386.5 261.8 383.2C280.4 364.2 380 258.5 380 178C380 109.5 324.5 54 256 54Z"
+    fill="url(#pin)"
+  />
+  <circle cx="256" cy="176" r="52" fill="#091524" />
+  <circle cx="256" cy="176" r="24" fill="url(#core)" />
+</svg>
