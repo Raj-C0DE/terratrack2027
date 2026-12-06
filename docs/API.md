@@ -22,17 +22,21 @@ All dashboard routes require `Authorization: Bearer <admin JWT>` unless noted.
 | GET | `/api/v1/devices/{device_id}` | Device detail |
 | GET | `/api/v1/analytics/overview` | KPI and time series |
 | GET | `/api/v1/analytics/hotspots` | PostGIS clusters |
+| GET | `/api/v1/analytics/trends` | Time-bucketed or per-device series |
 | GET | `/api/v1/analytics/roads` | Coordinate-ranked problem locations |
 | GET | `/api/v1/live/events` | Recent processed events |
 | GET | `/api/v1/live/devices` | Live device state |
+| GET | `/api/v1/live/sync` | Reconnect catch-up & polling sync |
 | GET | `/api/v1/reports/daily` | Daily report history |
 | GET | `/api/v1/reports/weekly` | Weekly report history |
 | GET | `/api/v1/reports/monthly` | Monthly report history |
+| POST | `/api/v1/admin/reports/generate` | Trigger immediate report generation |
 | GET | `/api/v1/reports/{id}/pdf` | Authenticated PDF download |
 | GET | `/api/v1/reports/{id}/csv` | Authenticated CSV download |
 | GET/PATCH | `/api/v1/admin/settings` | Detection/report settings |
 | POST | `/api/v1/admin/devices/register` | Admin device enrollment |
-| WS | `/api/v1/live/ws?token=<jwt>` | Realtime event/device stream |
+| POST | `/api/v1/admin/devices/{device_id}/rotate-key` | Rotate device API key |
+| WS | `/api/v1/live/ws?token=<jwt>` | Versioned realtime stream (see `docs/REALTIME.md`) |
 
 ## Event rules
 
