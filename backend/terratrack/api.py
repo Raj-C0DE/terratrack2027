@@ -43,7 +43,7 @@ from .processing import (
     process_event,
 )
 from .realtime import manager
-from .reports import build_report, period_bounds
+from .reports import build_report, period_bounds, render_csv, render_pdf
 from .schemas import (
     AdminLoginRequest,
     AdminLoginResponse,
@@ -774,24 +774,42 @@ async def monthly_reports(_: Annotated[AdminUser, Depends(require_admin)], db: A
 @router.get("/reports/{report_id}/pdf")
 async def report_pdf(report_id: UUID, _: Annotated[AdminUser, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db)]) -> Response:
     report = await db.get(Report, report_id)
-    if not report or not report.pdf_key:
+    if not report:
         raise HTTPException(status_code=404, detail="PDF report not found")
-    try:
-        content = get_storage(get_settings()).read(report.pdf_key)
-    except FileNotFoundError:
-        raise HTTPException(status_code=404, detail="PDF report file not found")
+    storage = get_storage(get_settings())
+    content: bytes | None = None
+    if report.pdf_key:
+        try:
+            content = storage.read(report.pdf_key)
+        except (FileNotFoundError, OSError):
+            content = None
+    if content is None:
+        content = render_pdf(report)
+        if storage.backend == "local":
+            prefix = f"reports/{report.period_type}/{report.period_start.date().isoformat()}-{report.id}"
+            report.pdf_key = storage.save(f"{prefix}.pdf", content, "application/pdf")
+            await db.commit()
     return Response(content=content, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="terratrack-{report_id}.pdf"'})
 
 
 @router.get("/reports/{report_id}/csv")
 async def report_csv(report_id: UUID, _: Annotated[AdminUser, Depends(require_admin)], db: Annotated[AsyncSession, Depends(get_db)]) -> Response:
     report = await db.get(Report, report_id)
-    if not report or not report.csv_key:
+    if not report:
         raise HTTPException(status_code=404, detail="CSV report not found")
-    try:
-        content = get_storage(get_settings()).read(report.csv_key)
-    except FileNotFoundError:
-        raise HTTPException(status_code=404, detail="CSV report file not found")
+    storage = get_storage(get_settings())
+    content: bytes | None = None
+    if report.csv_key:
+        try:
+            content = storage.read(report.csv_key)
+        except (FileNotFoundError, OSError):
+            content = None
+    if content is None:
+        content = render_csv(report)
+        if storage.backend == "local":
+            prefix = f"reports/{report.period_type}/{report.period_start.date().isoformat()}-{report.id}"
+            report.csv_key = storage.save(f"{prefix}.csv", content, "text/csv")
+            await db.commit()
     return Response(content=content, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="terratrack-{report_id}.csv"'})
 
 

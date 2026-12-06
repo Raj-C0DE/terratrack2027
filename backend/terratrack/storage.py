@@ -53,8 +53,13 @@ class ReportStorage:
                 raise ValueError("invalid storage key")
             return path.read_bytes()
         assert self.client is not None
-        response = self.client.get_object(Bucket=self.settings.s3_bucket, Key=key)
-        return response["Body"].read()
+        from botocore.exceptions import BotoCoreError, ClientError
+
+        try:
+            response = self.client.get_object(Bucket=self.settings.s3_bucket, Key=key)
+            return response["Body"].read()
+        except (ClientError, BotoCoreError) as exc:
+            raise FileNotFoundError(key) from exc
 
 
 def get_storage(settings: Settings) -> ReportStorage:

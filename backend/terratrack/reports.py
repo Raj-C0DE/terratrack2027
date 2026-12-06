@@ -119,6 +119,22 @@ async def build_report(
         select(Report).where(Report.period_type == period_type, Report.period_start == period_start)
     )
     if existing:
+        if storage.backend == "local":
+            prefix = f"reports/{period_type}/{period_start.date().isoformat()}-{existing.id}"
+            try:
+                if existing.pdf_key:
+                    storage.read(existing.pdf_key)
+                else:
+                    raise FileNotFoundError
+            except FileNotFoundError:
+                existing.pdf_key = storage.save(f"{prefix}.pdf", render_pdf(existing), "application/pdf")
+            try:
+                if existing.csv_key:
+                    storage.read(existing.csv_key)
+                else:
+                    raise FileNotFoundError
+            except FileNotFoundError:
+                existing.csv_key = storage.save(f"{prefix}.csv", render_csv(existing), "text/csv")
         return existing
 
     total_events = await _count_events(db, period_start, period_end)

@@ -108,8 +108,13 @@ export const api = {
     const response = await fetch(`${API_ROOT}/api/v1/reports/${id}/${kind}`, {
       headers: auth ? { Authorization: `Bearer ${auth}` } : {},
     });
+    if (response.status === 401) {
+      logout();
+      window.dispatchEvent(new Event("terratrack-logout"));
+    }
     if (!response.ok) {
-      throw new Error(`Unable to download ${kind.toUpperCase()} report`);
+      const body = await response.json().catch(() => ({ detail: response.statusText }));
+      throw new Error(body.detail || `Unable to download ${kind.toUpperCase()} report`);
     }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);

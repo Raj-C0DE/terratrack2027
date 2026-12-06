@@ -198,3 +198,51 @@ async def test_overview_date_trunc_group_by_uses_single_bind_param() -> None:
     day_sql = next(sql for sql in compiled_sqls if "date_trunc" in sql)
     assert day_sql.count("date_trunc(:1::VARCHAR") == 3
 
+
+async def test_report_download_regenerates_when_storage_file_missing(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    from terratrack.config import Settings
+
+    now = datetime.now(UTC)
+    report_id = uuid4()
+    fake_report = SimpleNamespace(
+        id=report_id,
+        period_type="daily",
+        period_start=now,
+        period_end=now,
+        total_events=5,
+        total_valid_events=4,
+        total_clusters=1,
+        pdf_key="reports/daily/missing.pdf",
+        csv_key="reports/daily/missing.csv",
+        metrics={"active_devices": 1, "comparison": {}, "top_hotspots": [], "note": "test"},
+    )
+
+    class _FakeDB:
+        def __init__(self) -> None:
+            self.committed = False
+
+        async def get(self, _model, _id):
+            return fake_report
+
+        async def commit(self) -> None:
+            self.committed = True
+
+    monkeypatch.setattr(
+        api_module,
+        "get_settings",
+        lambda: Settings(report_storage_backend="local", report_storage_path=str(tmp_path)),
+    )
+
+    db = _FakeDB()
+    pdf_resp = await api_module.report_pdf(report_id, SimpleNamespace(), db)
+    assert pdf_resp.media_type == "application/pdf"
+    assert pdf_resp.body.startswith(b"%PDF")
+    assert db.committed
+
+    csv_resp = await api_module.report_csv(report_id, SimpleNamespace(), db)
+    assert csv_resp.media_type == "text/csv"
+    assert csv_resp.body.startswith(b"TerraTrack report")
+
